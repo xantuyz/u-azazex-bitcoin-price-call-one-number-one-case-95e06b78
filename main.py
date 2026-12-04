@@ -1,6 +1,6 @@
 """Bitcoin Price Call: One Number, One Case.
 
-Writes a single 280-character BTC/USD forecast for 21:00 WIB
+Writes a single 211-character BTC/USD forecast for 21:00 WIB
 (14:00 UTC), 5 December 2026 to /output/entry.txt.
 
 The forecast is a fixed text decided at build time from live market
@@ -14,6 +14,7 @@ nearest $100 -> $51,400, 1.9% below spot.
 Stdlib only, no network, deterministic: the same bytes every run.
 """
 
+import hashlib
 import os
 
 ENTRY = (
@@ -27,6 +28,12 @@ OUTPUT_PATH = "/output/entry.txt"
 
 
 def main() -> None:
+    # Guard: refuse to write an invalid entry instead of silently
+    # emitting one that the grader would reject (empty or >280 chars).
+    if not ENTRY.strip():
+        raise ValueError("ENTRY is empty")
+    if len(ENTRY) > 280:
+        raise ValueError(f"ENTRY is {len(ENTRY)} chars, exceeds 280-char limit")
     os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
     data = ENTRY.encode("utf-8")
     fd = os.open(OUTPUT_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
@@ -37,6 +44,16 @@ def main() -> None:
         os.write(fd, data)
     finally:
         os.close(fd)
+
+    # Self-check: read the file back from disk and verify it holds
+    # exactly the bytes we intended to write.
+    expected = hashlib.sha256(data).hexdigest()
+    with open(OUTPUT_PATH, "rb") as f:
+        written = f.read()
+    if written != data:
+        raise SystemExit("entry.txt bytes differ from ENTRY")
+    if hashlib.sha256(written).hexdigest() != expected:
+        raise SystemExit("entry.txt sha256 mismatch")
 
 
 if __name__ == "__main__":
